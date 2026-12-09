@@ -86,7 +86,37 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+    @Override
+    public boolean shouldOverrideUrlLoading(
+            WebView view,
+            android.webkit.WebResourceRequest request) {
+
+        String url = request.getUrl().toString();
+
+        if (url.startsWith("mailto:")) {
+            try {
+                android.content.Intent intent =
+                    new android.content.Intent(
+                        android.content.Intent.ACTION_SENDTO,
+                        android.net.Uri.parse(url)
+                    );
+
+                startActivity(intent);
+            } catch (Exception e) {
+                android.widget.Toast.makeText(
+                    MainActivity.this,
+                    "No email app found",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show();
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+});
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
