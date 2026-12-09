@@ -11,13 +11,35 @@ import android.webkit.WebSettings;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.graphics.Color;
+import android.util.Log;
+
+import com.google.android.libraries.ads.mobile.sdk.MobileAds;
+import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig;
+import com.google.android.libraries.ads.mobile.sdk.banner.AdSize;
+import com.google.android.libraries.ads.mobile.sdk.banner.AdView;
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAd;
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest;
+import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback;
+import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError;
 
 public class MainActivity extends Activity {
 
-    WebView webView;
-    ProgressBar progressBar;
+    private static final String TAG = "GreenPrep";
 
-    String WEBSITE = "https://greenperp2.pythonanywhere.com/";
+    private static final String WEBSITE =
+        "https://greenperp2.pythonanywhere.com/";
+
+    // Your real AdMob App ID
+    private static final String APP_ID =
+        "ca-app-pub-9048759632874570~1758711204";
+
+    // Google's official test banner ID
+    private static final String TEST_BANNER_ID =
+        "ca-app-pub-3940256099942544/9214589741";
+
+    private WebView webView;
+    private ProgressBar progressBar;
+    private AdView adView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -25,9 +47,12 @@ public class MainActivity extends Activity {
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(Color.WHITE);
 
+        // Progress bar
         progressBar = new ProgressBar(
-            this, null,
+            this,
+            null,
             android.R.attr.progressBarStyleHorizontal
         );
 
@@ -38,15 +63,20 @@ public class MainActivity extends Activity {
             )
         );
 
-        layout.addView(progressBar,
-            new LinearLayout.LayoutParams(-1, 6));
+        layout.addView(
+            progressBar,
+            new LinearLayout.LayoutParams(-1, 6)
+        );
 
+        // Website WebView
         webView = new WebView(this);
 
-        layout.addView(webView,
-            new LinearLayout.LayoutParams(-1, 0, 1));
-
-        setContentView(layout);
+        layout.addView(
+            webView,
+            new LinearLayout.LayoutParams(
+                -1, 0, 1
+            )
+        );
 
         WebSettings settings = webView.getSettings();
 
@@ -64,18 +94,100 @@ public class MainActivity extends Activity {
                 WebView view, int progress
             ) {
                 progressBar.setProgress(progress);
+
                 progressBar.setVisibility(
-                    progress == 100 ? View.GONE : View.VISIBLE
+                    progress == 100
+                        ? View.GONE
+                        : View.VISIBLE
                 );
             }
         });
 
         webView.loadUrl(WEBSITE);
+
+        // Banner ad view at the bottom
+        adView = new AdView(this);
+
+        layout.addView(
+            adView,
+            new LinearLayout.LayoutParams(
+                -1,
+                -2
+            )
+        );
+
+        setContentView(layout);
+
+        // Initialize Google Mobile Ads on background thread
+        new Thread(() -> {
+
+            MobileAds.initialize(
+                this,
+                new InitializationConfig.Builder(APP_ID).build(),
+                initializationStatus -> {
+
+                    runOnUiThread(() -> loadBannerAd());
+
+                }
+            );
+
+        }).start();
+    }
+
+    private void loadBannerAd() {
+
+        int screenWidthDp = (int) (
+            getResources().getDisplayMetrics().widthPixels /
+            getResources().getDisplayMetrics().density
+        );
+
+        AdSize adSize =
+            AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+                this,
+                screenWidthDp
+            );
+
+        BannerAdRequest adRequest =
+            new BannerAdRequest.Builder(
+                TEST_BANNER_ID,
+                adSize
+            ).build();
+
+        adView.loadAd(
+            adRequest,
+            new AdLoadCallback<BannerAd>() {
+
+                @Override
+                public void onAdLoaded(BannerAd bannerAd) {
+                    Log.d(TAG, "Test banner loaded successfully");
+                }
+
+                @Override
+                public void onAdFailedToLoad(LoadAdError error) {
+                    Log.e(TAG, "Banner failed: " + error);
+                }
+            }
+        );
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        if (adView != null) {
+            adView.destroy();
+        }
+
+        if (webView != null) {
+            webView.destroy();
+        }
+
+        super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
+
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
